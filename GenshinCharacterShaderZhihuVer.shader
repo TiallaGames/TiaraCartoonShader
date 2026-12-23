@@ -292,11 +292,19 @@
             return output;
         }
 
+        // Coverage uses texture alpha before bloom or emission repurposes it.
+        void ClipBaseAlpha(half alpha)
+        {
+            #if defined(ENABLE_ALPHA_CLIPPING)
+                clip(alpha - _Cutoff);
+            #endif
+        }
+
         half4 FragmentAlphaClip(Varyings input): SV_TARGET
         {
             UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-            #if ENABLE_ALPHA_CLIPPING
-                clip(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).b - _Cutoff);
+            #if defined(ENABLE_ALPHA_CLIPPING)
+                ClipBaseAlpha(SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy).a);
             #endif
             return 0;
         }
@@ -334,9 +342,7 @@
             {
 
                 half4 baseColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy);
-                #if ENABLE_ALPHA_CLIPPING
-                    clip(baseColor.a - _Cutoff);
-                #endif
+                ClipBaseAlpha(baseColor.a);
 
                 #if ENABLE_BLOOM_MASK
                     baseColor.a = SAMPLE_TEXTURE2D(_BloomMap, sampler_BloomMap, input.uv.zw).a * baseColor.a;
@@ -540,6 +546,7 @@
             float4 OutlinePassFragment(Varyings input): COLOR
             {
                 half4 baseColor = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv.xy);
+                ClipBaseAlpha(baseColor.a);
                 half4 FinalColor = _OutlineColor * baseColor;
 
                 return FinalColor;
@@ -560,7 +567,8 @@
 
             HLSLPROGRAM
 
-            #pragma vertex OutlinePassVertex
+            #pragma shader_feature_local_fragment ENABLE_ALPHA_CLIPPING
+            #pragma vertex ToonPassVertex
             #pragma fragment FragmentAlphaClip
 
             ENDHLSL
@@ -578,7 +586,8 @@
 
             HLSLPROGRAM
 
-            #pragma vertex OutlinePassVertex
+            #pragma shader_feature_local_fragment ENABLE_ALPHA_CLIPPING
+            #pragma vertex ToonPassVertex
             #pragma fragment FragmentAlphaClip
             
             ENDHLSL
